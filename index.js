@@ -4838,7 +4838,7 @@ pref={
 		
 		function processPayment(){		
 			sound.play('win')
-			pref.sendInfo({t:'Вы разблокировали дополнительные темы!'});
+			pref.sendInfo('Вы разблокировали дополнительные темы!';
 			my_ws.safe_send({cmd:'logToFile',file:'payments',data:{game_name,uid:my_data.uid,name:my_data.name,item_id}});
 			my_data.premium=SERVER_TM
 			objects.prefThemeLock.visible=false
@@ -4851,7 +4851,7 @@ pref={
 				processPayment()				
 				ysdk.payments.consumePurchase(purchase.purchaseToken);				
 			}).catch(err => {
-				pref.sendInfo({t:'Ошибка при покупке!'});
+				pref.sendInfo('Ошибка при покупке!');
 			})
 		}
 

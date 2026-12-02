@@ -5348,65 +5348,6 @@ players_cache={
 
 }
 
-themesPrep={
-	
-	
-	createRandomBoard() {
-	  const pieces = [
-		"r", "n", "b", "q", "k", "b", "n", "r",
-		"p", "p", "p", "p", "p", "p", "p", "p",
-		"x", "x", "x", "x", "x", "x", "x", "x",
-		"x", "x", "x", "x", "x", "x", "x", "x",
-		"x", "x", "x", "x", "x", "x", "x", "x",
-		"x", "x", "x", "x", "x", "x", "x", "x",
-		"P", "P", "P", "P", "P", "P", "P", "P",
-		"R", "N", "B", "Q", "K", "B", "N", "R"
-	  ];
-
-	  // Fisher–Yates shuffle.
-	  for (let i = pieces.length - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1));
-		[pieces[i], pieces[j]] = [pieces[j], pieces[i]];
-	  }
-
-	  // Split the shuffled squares into eight rows.
-	  return Array.from({ length: 8 }, (_, row) =>
-		pieces.slice(row * 8, row * 8 + 8)
-	  );
-	},
-	
-	
-	randomizeBoard(){		
-		
-		g_board=this.createRandomBoard()
-		board_func.update_board();
-	
-	},	
-	
-	
-	async activate(themeIndex){
-		
-		objects.bcg.visible=false
-		//main_menu.close()
-		objects.board_cont.visible=true
-		g_board = [['r','n','b','q','k','b','n','r'],['p','p','p','p','p','p','p','p'],['x','x','x','x','x','x','x','x'],['x','x','x','x','x','x','x','x'],['x','x','x','x','x','x','x','x'],['x','x','x','x','x','x','x','x'],['P','P','P','P','P','P','P','P'],['R','N','B','Q','K','B','N','R']];
-		//определяем цвет фигур		
-		game.my_color=['b','w'][1];
-		game.op_color=['w','b'][1];
-		
-		pref.selectedTheme=THEME_DATA[themeIndex]
-		await pref.loadTheme(themeIndex)
-		
-		objects.board.texture=pref.selectedTheme.boardTexture
-		
-		this.randomizeBoard()
-
-	},
-	
-	
-	
-}
-
 lobby={
 	
 	on:0,

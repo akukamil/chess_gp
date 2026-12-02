@@ -4838,7 +4838,7 @@ pref={
 		
 		function processPayment(){		
 			sound.play('win')
-			this.sendInfo.add({t:'Вы разблокировали дополнительные темы!'});
+			pref.sendInfo.add({t:'Вы разблокировали дополнительные темы!'});
 			my_ws.safe_send({cmd:'logToFile',file:'payments',data:{game_name,uid:my_data.uid,name:my_data.name,item_id}});
 			my_data.premium=SERVER_TM
 			objects.prefThemeLock.visible=false
@@ -4851,7 +4851,7 @@ pref={
 				processPayment()				
 				ysdk.payments.consumePurchase(purchase.purchaseToken);				
 			}).catch(err => {
-				this.sendInfo.add({t:'Ошибка при покупке!'});
+				pref.sendInfo.add({t:'Ошибка при покупке!'});
 			})
 		}
 
@@ -4859,7 +4859,7 @@ pref={
 			vkBridge.send('VKWebAppShowOrderBox', {type:'item',item:item_id}).then(data =>{
 				processPayment()
 			}).catch((err) => {
-				this.sendInfo({t:'Ошибка при покупке!'});
+				pref.sendInfo({t:'Ошибка при покупке!'});
 			});
 
 		};

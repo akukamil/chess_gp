@@ -4551,7 +4551,7 @@ req_dialog = {
 		this.uid=uid
 
 		//обновляем данные
-		await players_cache.update(uid,{rating:1})
+		await players_cache.update(uid,{needRating:1})
 		const pdata=players_cache[uid]
 		if (uid!==this.uid) return
 

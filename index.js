@@ -4929,7 +4929,7 @@ pref={
 	
 	confPhotoDown(){		
 		
-		anim3.add(objects.pref_conf_photo_btn,{scale_xy:[0.666,0.6,'ease2back']}, true, 0.1);
+		anim3.add(objects.pref_conf_photo_btn,{scale_xy:[0.666,0.6,'ease2back'],alpha:[1,0,'linear']}, false, 0.1);
 		sound.play('win')
 		
 		my_data.avatar_tm=SERVER_TM	

@@ -5523,7 +5523,7 @@ players_cache={
 		}
 
 		//загружаем рейтинг если нет данных
-		if (!player.rating||params.needRating) {
+		if ((!player.rating&&!params.rating)||params.needRating) {
 			console.log(`загружаем rating для ${uid} ${player.name}, заявитель ${params.source}`)
 			player.rating=await fbs_once('players/'+uid+'/rating')
 		}
@@ -5809,6 +5809,8 @@ lobby={
 		
 		//это свободные игроки
 		let single = {};
+		
+		//console.log(players)
 		
 		//удаляем инвалидных игроков
 		for (let uid in players){	

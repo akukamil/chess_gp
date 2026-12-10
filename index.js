@@ -3308,6 +3308,7 @@ game={
 		if (lobby.on) lobby.close()
 		if (game_watching.on) game_watching.close();		
 		if (main_menu.on) main_menu.close();		
+		if (objects.pref_cont.visible) pref.close();		
 		
 		//показываем и заполняем мою карточку	
 		objects.my_card_name.set2(my_data.name,150);

@@ -7365,7 +7365,7 @@ async function init_game_env(lang) {
 	my_data.avatar_tm = other_data?.avatar_tm || 0;
 	my_data.theme_id = other_data?.theme_id || 0;
 	my_data.premium = other_data?.premium || 0;
-	//my_data.name=other_data?.name || my_data.name;
+	my_data.name=other_data?.name || my_data.name;
 	my_data.country = other_data?.country || await auth2.get_country_code() || await auth2.get_country_code2() 
 		
 	//загружаем тему

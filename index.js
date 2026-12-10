@@ -6818,6 +6818,8 @@ auth2={
 			
 			if (my_data.name === '')
 				my_data.name = this.get_random_name(my_data.uid);
+			
+			LANG=ysdk.environment.i18n.lang==='ru'?0:1
 		
 			return;
 		}

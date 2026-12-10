@@ -3,7 +3,7 @@ const op_pieces = ['p','r','n','b','k','q'];
 const my_pieces = ['P','R','N','B','K','Q'];
 
 const COM_URL='https://akukamil.github.io/com'
-
+const BOARD_MARGIN=40
 var stockfish = new Worker('stockfish.js');
 const chess = new Chess();
 
@@ -130,7 +130,7 @@ class player_mini_card_class extends PIXI.Container {
 		this.rating_text2.x=150.1;
 		this.rating_text2.y=56;		
 		
-		this.t_country=new PIXI.BitmapText('', {fontName: 'bahnschrift48s',fontSize: 25,align: 'center'});
+		this.t_country=new PIXI.BitmapText('', {fontName: 'bahnschrift48s',fontSize: 22,align: 'center'});
 		this.t_country.tint=0xffff00;
 		this.t_country.anchor.set(1,0.5);
 		this.t_country.x=100;
@@ -435,11 +435,11 @@ class chat_record_class extends PIXI.Container {
 
 			if (msg_bcg_width>300){
 				this.msg_tm.anchor.set(1,0);
-				this.msg_tm.y=this.avatar.y+52;
+				this.msg_tm.y=this.avatar.y+54;
 				this.msg_tm.x=msg_bcg_width+55;
 			}else{
 				this.msg_tm.anchor.set(0,0);
-				this.msg_tm.y=this.avatar.y+37;
+				this.msg_tm.y=this.avatar.y+39;
 				this.msg_tm.x=msg_bcg_width+62;
 			}
 
@@ -460,7 +460,8 @@ class feedback_record_class extends PIXI.Container {
 
 		this.name_text=new PIXI.BitmapText('', {fontName: 'bahnschrift48s',fontSize: 19,align: 'left'})
 		this.name_text.tint=0xFFFFFF
-
+		
+		this.tm=0
 
 		this.addChild(this.text,this.name_text)
 	}
@@ -482,6 +483,36 @@ class feedback_record_class extends PIXI.Container {
 		this.text.text=sender_name+': '+fb.f
 		
 		this.name_text.tint=0xFFFFFF
+		this.name_text.text=sender_name+':'
+
+	}
+}
+
+class gChatMsgClass extends PIXI.Container {
+
+	constructor() {
+
+		super();
+		this.text=new PIXI.BitmapText('', {fontName: 'bahnschrift48s',fontSize: 21,align: 'left',lineSpacing:42})
+		this.text.maxWidth=500
+		this.text.tint=0xFFFF00
+
+		this.name_text=new PIXI.BitmapText('', {fontName: 'bahnschrift48s',fontSize: 21,align: 'left'})
+		this.name_text.tint=0xFFFFFF
+		this.tm=0
+
+		this.addChild(this.text,this.name_text)
+	}
+
+	set(params){		
+		
+		let sender_name = params.name || 'Неизв.'
+		if (sender_name.length > 10) sender_name = sender_name.substring(0, 10)
+						
+		this.text.tint=params.textTint
+		this.text.text=sender_name+': '+params.text
+		
+		this.name_text.tint=params.nameTint
 		this.name_text.text=sender_name+':'
 
 	}
@@ -733,7 +764,7 @@ const anim3={
 			let ind=0;
 			for (const param in inp_params) {
 
-				const s=inp_params[param][0];
+				const s=inp_params[param][0]??obj[param];
 				let f=inp_params[param][1];
 				const d=f-s;
 
@@ -821,6 +852,169 @@ const anim3={
 			}
 		}
 	}
+}
+
+gChat={
+
+	chatOut:1,
+	chatIn:1,
+	curBottomY:0,
+	
+	init(){
+		
+		this.chatOut=1
+		this.chatIn=1
+		this.curBottomY=0
+		objects.gChatWriteBtn.alpha=1
+		objects.gChatTurnOffBtn.alpha=1
+		objects.gChatMsgsCont.y=objects.gChatMsgsCont.sy
+		objects.gChatMsgs.forEach(m=>m.visible=false)
+		
+	},
+	
+	activate(){
+		
+		anim3.add(objects.gChatCont,{y:[450, objects.gChatCont.sy,'linear']},true,0.1);
+		
+	},
+	
+	async writeBtnDown(){
+				
+		if (anim3.any_on()){
+			sound.play('locked')
+			return
+		}
+		
+		if (my_data.blocked){
+			this.serviceMsg(['Вы не можете писать в чат, так как вы находитесь в черном списке','you are blocked!'][LANG]);			
+			sound.play('locked');
+			return;				
+		}
+				
+		if (!this.chatOut){
+			this.serviceMsg(['Соперник отключил чат','Opponent disabled chat!'][LANG]);			
+			sound.play('locked');
+			return;				
+		}	
+				
+		const msg=await keyboard.read();
+		if (msg){
+			fbs.ref('inbox/'+opp_data.uid).set({sender:my_data.uid,tm:Date.now(),chat:msg});
+			this.outMsg(msg)			
+		};	
+		
+	},
+	
+	processChatMsg(msg){
+				
+		sound.play('chatMsg')
+		this.incMsg(msg)
+		
+		//notification
+		if (!objects.gChatCont.visible) objects.gChatNewMsg.visible=true
+			
+	},
+	
+	noChatCommand(){	
+	
+		this.chatOut=0;
+		this.serviceMsg(['Соперник отключил чат!','Opponent disabled chat'][LANG])
+		objects.gChatWriteBtn.alpha=0.3;
+
+		//notification
+		if (!objects.gChatCont.visible) objects.gChatNewMsg.visible=true
+
+	},
+	
+	turnOffInc(){
+		
+		if (!this.chatIn) return
+
+		if (my_data.blocked){
+			gChat.serviceMsg(['Эта опция недоступна, так как вы находитесь в черном списке','not available'][LANG])		
+			sound.play('locked')
+			return
+		}
+		
+		this.chatIn=0		
+		objects.gChatTurnOffBtn.alpha=0.3
+		fbs.ref('inbox/'+opp_data.uid).set({sender:my_data.uid,noChat:1,tm:Date.now()});
+		gChat.serviceMsg('Вы отключили чат!')
+	},
+	
+	incMsg(text){
+		
+		this.addMsg({name:opp_data.name,text,nameTint:0xFFFF00,textTint:0xC2F1C8})
+		
+	},
+	
+	outMsg(text){
+		
+		sound.play('chatMsg')
+		this.addMsg({name:my_data.name,text,nameTint:0xFFFF00,textTint:0xFFFFFF})
+		
+	},
+	
+	serviceMsg(text){
+		
+		sound.play('chatMsg')
+		this.addMsg({name:'Admin: ',text,nameTint:0xffff99,textTint:0x99ff99})
+		
+	},
+			
+	closeBtnDown(){
+		
+		if (anim3.any_on()){
+			sound.play('locked')
+			return
+		}
+		sound.play('close')
+		this.close()
+		
+	},
+	
+	async close(){
+		
+		
+		anim3.add(objects.gChatCont,{y:[, 450,'linear']},false,0.1);
+		
+	},
+	
+	getMsgHolder() {
+				
+		const freeMessage = objects.gChatMsgs.find(m => !m.visible);
+		if (freeMessage) return freeMessage;
+		
+		let oldestMsg={tm:Infinity}
+		
+		for (const msg of objects.gChatMsgs)			
+			if (msg.tm<oldestMsg.tm)
+				oldestMsg=msg
+		return oldestMsg
+
+	},
+	
+	addMsg(params={name:'',text:'',nameTint:0xffffff,textTint:0xffffff}){		
+		
+		//take old or invisible message
+		const numOfVisMsgs=objects.gChatMsgs.filter(m=>m.visible).length
+		const msgHolder=this.getMsgHolder()
+				
+		msgHolder.set(params)
+		msgHolder.visible=true
+		msgHolder.tm=Date.now()
+		msgHolder.y=this.curBottomY
+			
+		this.curBottomY+=(msgHolder.height+5)		
+		
+		const overflow=objects.gChatMsgsCont.y+this.curBottomY-240
+		if (overflow>0){
+			const tarY=objects.gChatMsgsCont.y-overflow
+			anim3.add(objects.gChatMsgsCont,{y:[, tarY,'linear']}, true, 0.1);			
+		}	
+	}
+	
+	
 }
 
 sound={	
@@ -1377,8 +1571,8 @@ board_func={
 				const f=objects.figures[i];
 				f.texture = pref.selectedTheme[pieceTextureName];
 
-				f.x = x * 50 + objects.board.x + 45;
-				f.y = y * 50 + objects.board.y + 45;
+				f.x = x * 50 + objects.board.x + 65;
+				f.y = y * 50 + objects.board.y + 65;
 
 				f.ix = x;
 				f.iy = y;
@@ -1733,7 +1927,7 @@ mini_dialog={
 		
 		objects.t5.text = req;
 		this.on=1;
-		anim3.add(objects.mini_dialog,{y:[450,objects.mini_dialog.sy,'linear']}, true, 0.3);
+		anim3.add(objects.mini_dialog,{y:[450,objects.mini_dialog.sy,'linear']}, true, 0.15);
 		
 		return new Promise(r=>{
 			mini_dialog.resolver=r;
@@ -1743,10 +1937,14 @@ mini_dialog={
 	
 	button_down(opt) {	
 	
+	
+			
 		if (anim3.any_on()){
 			sound.play('locked');
 			return
 		}
+		
+		sound.play('click')
 		
 		this.resolver(opt);
 		this.close();
@@ -1760,14 +1958,16 @@ mini_dialog={
 		if (this.resolver) this.resolver(0);
 		this.resolver=0;
 		this.on=0;
-		anim3.add(objects.mini_dialog,{y:[objects.mini_dialog.y,450,'linear']}, false, 0.3);
+		anim3.add(objects.mini_dialog,{y:[objects.mini_dialog.y,450,'linear']}, false, 0.15);
 	}
 	
 }
 
 online_game={
 	
-	start_time:0,
+	
+	on:0,
+	startTime:0,
 	disconnect_time:0,
 	move_time_left:0,
 	timer:0,
@@ -1778,14 +1978,14 @@ online_game={
 	me_conf_play:0,
 	opp_conf_play:0,
 	write_fb_timer:0,
-	chat_out:1,
-	chat_in:1,
 	NO_RATING_GAME:0,
 	no_rating_msg_timer:0,
 	last_opponents:[],
 	
-	activate(params={}) {
+	async activate(params={}) {
 
+
+		this.on=1
 		my_log.log_arr=[];
 		my_log.add({event:'start',tm:Date.now(),my:my_data.uid,opp:opp_data.uid});
 		
@@ -1801,17 +2001,12 @@ online_game={
 		this.me_conf_play=false;
 		this.opp_conf_play=false;
 
-		//таймер
-		objects.timer.visible=true;
 		
-		anim3.add(objects.game_buttons_cont,{x:[900, objects.game_buttons_cont.sx,'linear']},true,0.5);
+		anim3.add(objects.gameBtnsCont,{x:[900, objects.gameBtnsCont.sx,'linear']},true,0.5);
 		
 		//устанавливаем статус в базе данных а если мы не видны то установливаем только скрытое состояние
 		set_state({state:'p'});			
-		
-		//фиксируем врему начала игры
-		this.start_time = Date.now();
-		
+				
 		//обновляем время без связи
 		this.disconnect_time = 0;
 		this.timer_prv_time=Date.now();
@@ -1832,39 +2027,24 @@ online_game={
 		//убираем gid
 		fbs.ref('timeouts/'+game_id).remove()
 		
-		game.activate(params)
-		game.state='online'
+		game.state='online'		
+		await game.activate(params)
+
 		
 		//обновляем стол
 		fbs.ref('tables/'+game_id+'/master').set(my_data.uid);
 		fbs.ref('tables/'+game_id+'/slave').set(opp_data.uid);
 		
 		//возможность чата
-		this.chat_out=1;
-		this.chat_in=1;
-		objects.no_chat_button.alpha=1;
-		objects.send_message_button.alpha=my_data.blocked?0.3:1;
+		gChat.init()
+		objects.gChatNewMsg.visible=false
+		//objects.send_message_button.alpha=my_data.blocked?0.3:1;
 		
-		this.reset_timer();
-
-	},
-	
-	disable_chat(){
-		if (!this.chat_in) return;
-
-		if (my_data.blocked){
-			pmsg.add({t:['Эта опция недоступна, так как вы находитесь в черном списке'][LANG]});			
-			sound.play('locked');
-			return;				
-		}
-
+		//таймер
+		timer.start(15)		
 		
-		this.chat_in=0;		
-		objects.no_chat_button.alpha=0.3;
-		fbs.ref("inbox/"+opp_data.uid).set({sender:my_data.uid,message:'NOCHAT',tm:Date.now()});
-		pmsg.add({t:['Вы отключили чат','Chat disabled'][LANG]});
 	},
-	
+			
 	send_move(move_data) {
 				
 		my_log.add({event:'send_move',move_data,tm:Date.now()});
@@ -1887,23 +2067,19 @@ online_game={
 		//также фиксируем данные стола
 		fbs.ref('tables/'+game_id+'/board').set({uid:my_data.uid,f_str:board_func.brd_to_str(g_board),tm:firebase.database.ServerValue.TIMESTAMP});
 		
-		this.reset_timer();
+		timer.start(this.opp_conf_play?45:15)
+		
+		//makeMoveDELETE()
+		
 	},
 	
 	incoming_move(move_data){
 		
-		my_log.add({event:'incoming_move',move_data,tm:Date.now()});
-		
-		if(!objects.timer.visible){
-			console.log('партия уже завершена')
-			return;
-		}
-		
-		this.opp_conf_play=true;
-		
-		game.process_op_move(move_data);
-		
-		this.reset_timer();
+		//my_log.add({event:'incoming_move',move_data,tm:Date.now()});
+				
+		this.opp_conf_play=true;		
+		game.process_op_move(move_data);		
+		timer.start(this.me_conf_play?45:15)
 		
 	},
 	
@@ -1952,6 +2128,20 @@ online_game={
 		this.stop('player_gave_up');
 	},
 	
+	chatBtnDown(){
+		
+		if (objects.gChatCont.visible){
+			sound.play('locked');
+			return;				
+		}
+		
+		sound.play('click')
+		
+		objects.gChatNewMsg.visible=false
+		gChat.activate()
+		
+	},
+	
 	async giveup_down(){
 		
 		if (anim3.any_on()){
@@ -1959,7 +2149,7 @@ online_game={
 			return
 		}
 		
-		const time_since_start=Date.now()-this.start_time;
+		const time_since_start=Date.now()-this.startTime;
 		if (time_since_start<30000){
 			pmsg.add({t:['Нельзя сдаваться в начале партии','Can not giveup on game start'][LANG]});
 			return;
@@ -1996,48 +2186,16 @@ online_game={
 			fbs.ref('inbox/'+opp_data.uid).set({sender:my_data.uid,message:'DRAWNO',tm:Date.now()});			
 		
 	},
-	
-	async send_message() {
 				
-		if (!this.chat_out||objects.chat_keyboard_cont.visible){
-			sound.play('locked');
-			return;				
-		}
-		
-		if (my_data.blocked){
-			pmsg.add({t:['Вы не можете писать в чат, так как вы находитесь в черном списке'][LANG]});			
-			sound.play('locked');
-			return;				
-		}
-				
-		sound.play('click');
-		const msg=await keyboard.read();
-		if (msg){
-			fbs.ref('inbox/'+opp_data.uid).set({sender:my_data.uid,message:'CHAT',tm:Date.now(),data:msg});
-			my_log.add({event:'send_message',msg,tm:Date.now()});
-		};
-	},
-	
-	chat(data) {
-		if (!this.chat_in) return;
-		pmsg.add({t:data, timeout:10000,snd:'online_message'});		
-	},
-	
-	nochat(){
-		
-		this.chat_out=0;
-		objects.send_message_button.alpha=0.3;
-		pmsg.add({t:['Соперник отключил чат','Chat disabled'][LANG]});
-	},
-	
 	opp_giveup(){
 		
 		this.stop('op_gave_up');	
 	},
 	
 	reset_timer(){
-				
-		my_log.add({event:'reset_timer',tm:Date.now()});
+		
+			/*
+		//my_log.add({event:'reset_timer',tm:Date.now()});
 		objects.timer.visible=true;
 		
 		this.timer_start_time=Date.now();
@@ -2053,12 +2211,16 @@ online_game={
 			
 		objects.timer.text = '0:'+this.time_for_move;
 		objects.timer.x = [575,225][my_turn];
-		objects.timer.tint=0xffffff;	
-		
+		objects.timer.tint=0xffffff;	*/
+
+		//my_log.add({e:'reset_timer',tm:Date.now()})
+		const game_confirmed=this.me_conf_play&&this.opp_conf_play
+		timer.start({sec:game_confirmed?45:15})		
+
 	},
 
 	time_tick(){		
-		
+		/*
 		//проверка таймера
 		const cur_time=Date.now();
 		if (cur_time-this.timer_prv_time>5000||cur_time<this.timer_prv_time){
@@ -2066,8 +2228,7 @@ online_game={
 			return;
 		}
 		this.timer_prv_time=cur_time;
-		
-		
+				
 		const time_passed=~~((cur_time-this.timer_start_time)*0.001);
 		const time_left=this.time_for_move-time_passed;
 
@@ -2104,21 +2265,24 @@ online_game={
 				this.stop('my_no_connection');
 				return;				
 			}
-		}		
+		}		*/
 		
 	},
 		
 	async stop(final_state) {					
+				
+		if(!this.on) return
+		
+		this.on=0
 		
 		//отключаем взаимодейтсвие с доской
 		objects.board.pointerdown=null;
 		
 		//отключаем таймер
-		objects.timer.visible=false;
-		clearTimeout(this.timer);	
+		timer.stop()
 		
 		//элементы только для данного оппонента	
-		objects.game_buttons_cont.visible=false;
+		objects.gameBtnsCont.visible=false;
 		
 		//cheat with timeouts
 		if (final_state==='opp_timeout'){
@@ -2129,9 +2293,9 @@ online_game={
 				fbs.ref('timeouts/'+game_id).set(1)
 		}
 				
-		my_log.add({event:'stop',final_state,tm:Date.now()});
+		//my_log.add({event:'stop',final_state,tm:Date.now()});
 						
-		let res_db = {
+		const res_db = {
 			'my_no_connection' 		: [['Потеряна связь!\nИспользуйте надежное интернет соединение.','Lost connection!\nuse a reliable internet connection'], LOSE],
 			'stalemate' 			: [['Пат!\nИгра закончилась ничьей.','Stalemate!\nthe game ended in a draw'], DRAW],
 			'draw' 					: [['Игра закончилась ничьей.','The game ended in a draw'], DRAW],
@@ -2186,7 +2350,7 @@ online_game={
 		//играем звук
 		game.play_finish_sound(result_number);
 
-		anim3.add(objects.board_cont,{x:[0,-70,'linear'],y:[0,255,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
+		anim3.add(objects.board_cont,{x:[,120,'linear'],y:[,340,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
 
 		//записываем результат игры в базу данных
 		if (result_number === DRAW || result_number === LOSE || result_number === WIN) {			
@@ -2209,7 +2373,7 @@ online_game={
 			
 			//контрольные концовки отправляем на виртуальную машину
 			if (my_data.rating>1800 || opp_data.rating>1800){
-				const duration = ~~((Date.now() - this.start_time)*0.001);
+				const duration = ~~((Date.now() - this.startTime)*0.001);
 				const data={uid:my_data.uid,player1:objects.my_card_name.text,player2:objects.opp_card_name.text,game_id,duration,res:result_number,fin_type:final_state,made_moves_both:game.made_moves_both, rating: [old_rating,my_data.rating],tm:'TMS'};
 				my_ws.safe_send({cmd:'log',logger:'chess_games',data});				
 			}		
@@ -2219,7 +2383,7 @@ online_game={
 		game.state='big_msg'
 		
 		await big_message.show(result_info[LANG], `${['Рейтинг:','Rating:'][LANG]} ${old_rating} > ${my_data.rating}`,auth_msg, true);		
-		await anim3.add(objects.board_cont,{x:[-70,-300,'linear'],y:[255,355,'linear'],angle:[-5,-50,'linear']},false,0.15);
+		await anim3.add(objects.board_cont,{x:[,-300,'linear'],y:[,355,'linear'],angle:[,-50,'linear']},false,0.15);
 		
 		//останавливаем все остальное
 		game.stop();		
@@ -2227,9 +2391,91 @@ online_game={
 	
 };
 
+timer={
+
+	t:0,
+	prv_tm:0,
+	sec_left:0,
+
+	start(sec=30){
+		
+		clearInterval(this.t)
+		this.t=setInterval(()=>this.tick(),1000)
+		this.sec_left=sec
+		this.prv_tm=Date.now()
+		objects.timer_text.tint=0xffffff
+		this.update_text()
+		
+		this.just_place()
+
+	},
+
+	just_place(){
+
+		objects.timer_cont.visible=true
+
+		if (my_turn)
+			objects.timer_cont.x=objects.my_card_cont.sx+objects.my_avatar.x+objects.my_avatar.width*0.5
+		else
+			objects.timer_cont.x=objects.opp_card_cont.sx+objects.opp_avatar.x+objects.opp_avatar.width*0.5
+
+	},
+
+	update_text(){
+
+		objects.timer_text.text=(this.sec_left>9?'0:':'0:0')+Math.abs(this.sec_left)
+
+	},
+
+	stop(){
+
+		objects.timer_cont.visible=false
+		clearInterval(this.t)
+
+	},
+
+	tick(){
+
+		const tm=Date.now()
+		if (tm-this.prv_tm>5000||tm<this.prv_tm){
+			online_game.stop('timer_error')
+			return
+		}
+		this.prv_tm=tm
+
+		this.sec_left--
+
+		//обновляем текст на экране
+		this.update_text()
+
+		//подсветка текста
+		if (this.sec_left===5) {
+			objects.timer_text.tint=0xff0000
+			sound.play('clock')
+		}
+		
+		if (this.sec_left < -5 && !my_turn) {
+			online_game.opp_conf_play
+				? online_game.stop('opp_timeout')
+				: online_game.stop('op_no_sync');
+			return
+		}
+		
+		if (this.sec_left<0&&my_turn) {
+			online_game.me_conf_play
+				? online_game.stop('my_timeout')
+				: online_game.stop('my_no_sync');
+			return;
+		}
+
+	}
+
+}
+
 sf={
 	
 	move_resolver:0,
+	boundResponse:0,
 	skill_level:0,
 	depth:0,
 	
@@ -2249,8 +2495,15 @@ sf={
 		this.skill_level=skill_level;
 		this.depth=depth;
 		
+		// Создаем привязку один раз, чтобы removeEventListener работал корректно
+		if (!this.boundResponse)
+			this.boundResponse = this.response.bind(this);
+		
+		// Сначала удаляем старый слушатель (на случай повторного вызова new_game без stop)
+		stockfish.removeEventListener('message', this.boundResponse);
+		stockfish.addEventListener('message', this.boundResponse);		
+		
 		stockfish.postMessage('ucinewgame');
-		stockfish.addEventListener('message', this.response.bind(this));
 		stockfish.postMessage('setoption name Skill Level value '+skill_level);		
 		stockfish.postMessage('setoption name Skill Level Maximum Error value 5000');
 	},	
@@ -2258,15 +2511,14 @@ sf={
 	stop(){
 		
 		stockfish.postMessage('stop');
-		stockfish.removeEventListener('message', this.response.bind(this));
+		if (this.boundResponse) stockfish.removeEventListener('message', this.boundResponse)
 		if(this.move_resolver) this.move_resolver(0);
 		this.move_resolver=0;
 	},
 		
 	async get_move(){		
-		
-		
-		objects.timer.x = 575;
+				
+		//objects.timer.x = 575;
 		
 		//указываем есть ли возможность рокировки у бота
 		let castling=' ';
@@ -2307,8 +2559,6 @@ sf={
 		
 		//проверяем замену пешки на новую фигуру
 		if (op_pieces.includes(pawn_replace)) move_data.pawn_replace = pawn_replace;
-
-		objects.timer.x = 225;
 
 		return move_data;
 
@@ -2454,6 +2704,12 @@ gif_sel={
 		
 }
 
+async function makeMoveDELETE(){
+	await new Promise(r => setTimeout(r, 1000)); 
+	const move_data=await sf.get_move();
+	online_game.incoming_move(move_data);
+}
+
 quiz={
 	
 	on:false,
@@ -2493,8 +2749,8 @@ quiz={
 		this.made_moves=0;
 		
 		//воспользуемся кнопкой из бота чтобы выйти
-		objects.sb_bcg.pointerdown=this.exit_down.bind(quiz);
-		anim3.add(objects.stop_bot_button,{x:[800,objects.stop_bot_button.sx,'linear']},true,0.5);
+		objects.stopBotBtn.pointerdown=this.exitDown.bind(quiz);
+		anim3.add(objects.stopBotBtn,{x:[900,objects.stopBotBtn.sx,'linear']},true,0.25);
 		
 		const q=this.quiz_data[this.quiz_level2];
 		g_board = board_func.fen_to_board(q[0]);
@@ -2511,7 +2767,7 @@ quiz={
 		
 	},	
 	
-	exit_down(){
+	exitDown(){
 		
 		if (anim3.any_on()){
 			sound.play('locked');
@@ -2534,7 +2790,7 @@ quiz={
 		set_state({state : 'o'});
 		
 		//убираем кнопку выхода
-		anim3.add(objects.stop_bot_button,{x:[objects.stop_bot_button.x,800,'linear']},false,0.5);
+		anim3.add(objects.stopBotBtn,{x:[objects.stopBotBtn.x,900,'linear']},false,0.25);
 		
 		this.on=false;
 		game.clear_elements();
@@ -2550,10 +2806,10 @@ quiz={
 		//objects.board.interactive=false;		
 										
 		//убираем кнопку выхода
-		anim3.add(objects.stop_bot_button,{x:[objects.stop_bot_button.x,800,'linear']},false,0.5);
+		anim3.add(objects.stopBotBtn,{x:[objects.stopBotBtn.x,800,'linear']},false,0.5);
 						
 		//элементы только для данного оппонента
-		objects.step_back_button.visible = false;
+		objects.stepBackBtn.visible = false;
 		let t=''
 		
 		
@@ -2584,7 +2840,7 @@ quiz={
 			t = [['Вы не решили задачу!','The problem is not solved'],999]		
 		}		
 		
-		anim3.add(objects.board_cont,{x:[0,-70,'linear'],y:[0,255,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
+		anim3.add(objects.board_cont,{x:[,120,'linear'],y:[,340,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
 		
 		await big_message.show(t[0][LANG],'---)))---','', false);
 				
@@ -2626,7 +2882,7 @@ quiz={
 		if (this.made_moves===this.moves_to_mate)
 			this.stop('no_win');
 
-	},
+	}
 }
 
 mk={
@@ -2634,7 +2890,7 @@ mk={
 	mk_level:14,
 	cur_mk_level:14,
 	mk_sback_num:0,
-	start_time:0,
+	startTime:0,
 	cur_enemy:null,
 	first_run:true,
 	voices_order:[],
@@ -2758,12 +3014,10 @@ mk={
 								
 		//отключаем взаимодейтсвие с доской
 		//objects.board.interactive=false;
-		
-		objects.timer.visible=false;
 									
 		//элементы только для данного оппонента
-		objects.stop_bot_button.visible = false;
-		objects.step_back_button.visible = false;		
+		objects.stopBotBtn.visible = false;
+		objects.stepBackBtn.visible = false;		
 			
 
 		let t=''
@@ -2799,13 +3053,13 @@ mk={
 			sound.play('mk_haha');
 		}		
 				
-		anim3.add(objects.board_cont,{x:[0,-70,'linear'],y:[0,255,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
+		anim3.add(objects.board_cont,{x:[,120,'linear'],y:[,340,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
 		await big_message.show(t[0][LANG],'---)))---','', false);
-		await anim3.add(objects.board_cont,{x:[-70,-300,'linear'],y:[255,355,'linear'],angle:[-5,-50,'linear']},false,0.15);
+		await anim3.add(objects.board_cont,{x:[,-300,'linear'],y:[,355,'linear'],angle:[,-50,'linear']},false,0.15);
 		
 		//если много раз играли даем возможность
-		const duration = ~~((Date.now() - this.start_time)*0.001);
-		if(duration>100){
+		const duration = ~~((Date.now() - this.startTime)*0.001);
+		if(duration>180){
 			this.played_num++;
 			if(this.played_num>3){
 				this.played_num=0;
@@ -2870,8 +3124,7 @@ mk={
 		
 		this.mk_sback_num--;
 		if (this.mk_sback_num===0)
-			anim3.add(objects.step_back_button,{x:[objects.step_back_button.x, 900,'easeInBack']},false,0.6);
-		objects.sback_title.text=['Шаг назад ','Step back '][LANG];
+			anim3.add(objects.stepBackBtn,{x:[objects.stepBackBtn.x, 900,'easeInBack']},false,0.3);
 		
 		objects.selected_frame.visible=false;
 		this.selectedPiece=0;
@@ -2897,11 +3150,10 @@ mk={
 		//отключаем взаимодейтсвие с доской
 		objects.board.pointerdown=null;
 		
-		objects.timer.visible=false;
 						
 		//элементы только для данного оппонента
-		objects.stop_bot_button.visible = false;
-		objects.step_back_button.visible = false;
+		objects.stopBotBtn.visible = false;
+		objects.stepBackBtn.visible = false;
 		
 		game.clear_elements();
 		
@@ -2942,20 +3194,20 @@ mk={
 				
 		sound.play('mk_ring');
 		
-		anim3.add(objects.stop_bot_button,{x:[900, objects.stop_bot_button.sx,'linear']},true,0.5);
-		objects.sb_bcg.pointerdown=mk.stop_down.bind(mk);
+		anim3.add(objects.stopBotBtn,{x:[900, objects.stopBotBtn.sx,'linear']},true,0.5);
+		objects.stopBotBtn.pointerdown=mk.stop_down.bind(mk);
 		
 		//возможность вернуть доску на шаг назад
-		if(this.mk_sback_num>0){
-			objects.sback_title.text=['Шаг назад ','Step back '][LANG];		
-			anim3.add(objects.step_back_button,{x:[900, objects.step_back_button.sx,'linear']},true,0.6);
-		}
+		if(this.mk_sback_num>0)
+			anim3.add(objects.stepBackBtn,{x:[900, objects.stepBackBtn.sx,'linear']},true,0.3);
 	
 		opp_data.uid=this.cur_enemy.name;
 		if(!players_cache[opp_data.uid]){
 			players_cache[opp_data.uid]={};
 			players_cache[opp_data.uid].name=this.cur_enemy.name
 			players_cache[opp_data.uid].rating=this.cur_enemy.rating
+			players_cache[opp_data.uid].pic_url=1
+			players_cache[opp_data.uid].country='US'
 			const tRect=assets[this.cur_enemy.pic_res].frame
 			players_cache[opp_data.uid].texture=new PIXI.Texture(assets[this.cur_enemy.pic_res].baseTexture, new PIXI.Rectangle(tRect.x+40,tRect.y,160,160));			
 		}
@@ -2966,19 +3218,15 @@ mk={
 		//определяем роль в зависимости от выбранного цвета
 		const role={'w':'master','b':'slave'}[this.color];
 
+		this.startTime=Date.now()
+
 		//инициируем общие ресурсы игры		
 		sf.new_game(this.cur_enemy.skill_level,this.cur_enemy.depth);
 		game.activate({role,op:mk});
-		
-		//обновляем на табло кто ходит
-		objects.timer.visible=true;
-		objects.timer.x = [575,225][my_turn];
-		objects.timer.tint=0xffffff;	
-		objects.timer.text = ['МОЙ ХОД','MY MOVE'][LANG];		
-		
+			
 	},
 	
-	async exit_down(){
+	async exitDown(){
 		
 		if (anim3.any_on()===true){
 			sound.play('locked');
@@ -3059,14 +3307,14 @@ game={
 		if (objects.chat_cont.visible) chat.close();
 		if (lobby.on) lobby.close()
 		if (game_watching.on) game_watching.close();		
+		if (main_menu.on) main_menu.close();		
 		
 		//показываем и заполняем мою карточку	
 		objects.my_card_name.set2(my_data.name,150);
 		objects.my_card_rating.text=my_data.rating;
 		objects.my_avatar.texture=players_cache[my_data.uid].texture;	
 		anim3.add(objects.my_card_cont,{x:[-100, objects.my_card_cont.sx,'linear']}, true, 0.5);		
-						
-					
+											
 		//показываем и заполняем карточку оппонента		
 		if (params.op!==quiz){
 			//обновляем данные соперника на всякий случай
@@ -3092,9 +3340,9 @@ game={
 		//функция с доской
 		objects.board.pointerdown=game.mouse_down.bind(game);
 		objects.board.texture=pref.selectedTheme.boardTexture
-		objects.board_cont.scale_xy=1;
-		objects.board_cont.x=0;
-		objects.board_cont.y=0;
+		objects.board_cont.scale_xy=0.95;
+		objects.board_cont.x=objects.board_cont.sx;
+		objects.board_cont.y=objects.board_cont.sy;
 		objects.board_cont.angle=0;
 		
 		this.move_flags=[[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]];
@@ -3137,7 +3385,7 @@ game={
 		
 		//обновляем доску
 		board_func.update_board();
-		
+				
 		if(my_role==='slave'&&opponent===mk) mk.send_move();
 		
 	},
@@ -3157,7 +3405,6 @@ game={
 		
 		//общие элементы для игры
 		objects.board_cont.visible=false;
-		objects.timer.visible=false;		
 		objects.stickers_cont.visible=false;
 		objects.cur_move_text.visible=false;
 		objects.opp_card_cont.visible=false;
@@ -3283,13 +3530,16 @@ game={
 			return
 		}
 		
-		//координаты указателя
-		const mx = e.data.global.x/app.stage.scale.x;
-		const my = e.data.global.y/app.stage.scale.y;
+		
+		const local = objects.board_cont.toLocal(e.data.global);
+	
+		//mouse position
+		const mx = local.x-objects.board.x;
+		const my = local.y-objects.board.y;
 
-		//координаты указателя на игровой доске
-		const new_x=Math.floor(8*(mx-objects.board.x-20)/400);
-		const new_y=Math.floor(8*(my-objects.board.y-20)/400);
+		//board cells position
+		const new_x=Math.floor(8*(mx-40)/400);
+		const new_y=Math.floor(8*(my-40)/400);
 		
 		//убираем хайлайты
 		objects.move_hl[0].visible=objects.move_hl[1].visible=false;
@@ -3461,15 +3711,15 @@ game={
 		let rook_fig=board_func.get_checker_by_pos(move_data.x2,move_data.y2);
 		
 		
-		let king_x1p = king_x1*50 + objects.board.x+45;
-		let king_y1p = y*50 + objects.board.y+45;		
-		let king_x2p = king_x2*50 + objects.board.x+45;
-		let king_y2p = y*50 + objects.board.y+45;
+		let king_x1p = king_x1*50 + objects.board.x+65;
+		let king_y1p = y*50 + objects.board.y+65;		
+		let king_x2p = king_x2*50 + objects.board.x+65;
+		let king_y2p = y*50 + objects.board.y+65;
 		
-		let rook_x1p = rook_x1*50 + objects.board.x+45;
-		let rook_y1p = y*50 + objects.board.y+45;		
-		let rook_x2p = rook_x2*50 + objects.board.x+45;
-		let rook_y2p = y*50 + objects.board.y+45;
+		let rook_x1p = rook_x1*50 + objects.board.x+65;
+		let rook_y1p = y*50 + objects.board.y+65;		
+		let rook_x2p = rook_x2*50 + objects.board.x+65;
+		let rook_y2p = y*50 + objects.board.y+65;
 		
 		await Promise.all([anim3.add(king_fig,{x:[king_x1p,king_x2p,'easeInOutCubic']}, true, 0.3), anim3.add(rook_fig,{x:[rook_x1p,rook_x2p,'easeInOutCubic']}, true, 0.3)]);
 		
@@ -3491,7 +3741,7 @@ game={
 			for(let y=0;y<2;y++){
 				for (let x=0;x<8;x++){
 					const figure=objects.eaten_figures[i];
-					figure.x=[5,607][f]+x*22;
+					figure.x=[2,617][f]+x*22;
 					figure.y=190+y*23;
 					figure.texture=assets.eaten_holder;
 					figure.width=27;			
@@ -3505,7 +3755,6 @@ game={
 	
 	update_eaten_panel(){
 		
-		//objects.eaten_figures.forEach(f=>f.alpha=0.1);
 		let my_cnt=0;
 		let opp_cnt=16;
 		for (const figure of this.eaten_labels){
@@ -3552,13 +3801,23 @@ game={
 		//подготавливаем данные для перестановки
 		const piece=board_func.get_checker_by_pos(x1,y1);
 		
-		let x1p=x1*50+objects.board.x+45;
-		let y1p=y1*50+objects.board.y+45;
-		let x2p=x2*50+objects.board.x+45;
-		let y2p=y2*50+objects.board.y+45;
+		let x1p=x1*50+objects.board.x+65;
+		let y1p=y1*50+objects.board.y+65;
+		let x2p=x2*50+objects.board.x+65;
+		let y2p=y2*50+objects.board.y+65;
 		
 		await anim3.add(piece,{x:[x1p,x2p,'easeInOutCubic'],y:[y1p,y2p,'easeInOutCubic']}, true, 0.25);
+		
+		//подсвечиваем
+		objects.move_hl[0].x = x2p;
+		objects.move_hl[0].y = y2p;		
+		objects.move_hl[0].visible=true
+		
+		
 		await anim3.add(piece, {scale_xy:[0.5, 0.6,'ease2back']}, true, 0.16);
+
+
+
 
 		this.made_moves_both++;		
 		//срок ничьи после 50 ходов
@@ -3686,10 +3945,10 @@ game={
 		//подсвечиваем ход
 		objects.move_hl[0].visible=true;
 		objects.move_hl[1].visible=true;
-		objects.move_hl[0].x = x1 * 50 + objects.board.x + 45;
-		objects.move_hl[0].y = y1 * 50 + objects.board.y + 45;
-		objects.move_hl[1].x = x2 * 50 + objects.board.x + 45;
-		objects.move_hl[1].y = y2 * 50 + objects.board.y + 45;
+		objects.move_hl[0].x = x1 * 50 + objects.board.x + 65;
+		objects.move_hl[0].y = y1 * 50 + objects.board.y + 65;
+		objects.move_hl[1].x = x2 * 50 + objects.board.x + 65;
+		objects.move_hl[1].y = y2 * 50 + objects.board.y + 65;
 
 		
 		//проверяем завершение игры
@@ -3754,9 +4013,9 @@ game_watching={
 		objects.my_card_cont.visible = true;	
 		objects.opp_card_cont.visible = true;
 		objects.board_cont.visible=true;
-		objects.board_cont.scale_xy=1;
-		objects.board_cont.x=0;
-		objects.board_cont.y=0;
+		objects.board_cont.scale_xy=0.95;
+		objects.board_cont.x=objects.board_cont.sx;
+		objects.board_cont.y=objects.board_cont.sy;
 		objects.board_cont.angle=0;
 		my_turn=0;
 		
@@ -3883,7 +4142,7 @@ game_watching={
 		if(board_data==='fin'){
 			anim3.add(objects.board_cont,{x:[0,-70,'linear'],y:[0,255,'linear'],scale_xy:[1,0.45,'linear'],angle:[0,-5,'linear']},true,0.25);
 			await big_message.show(['Эта игра завершена','This game is over'][LANG],')))','');
-			anim3.add(objects.board_cont,{x:[-70,-300,'linear'],y:[255,355,'linear'],angle:[-5,-50,'linear']},false,0.15);
+			anim3.add(objects.board_cont,{x:[,-300,'linear'],y:[,355,'linear'],angle:[,-50,'linear']},false,0.15);
 			this.close();
 			lobby.activate();
 			return;
@@ -3918,10 +4177,10 @@ game_watching={
 			//звук перемещения
 			sound.play('receive_move');	
 		
-			const x1p=fig_to_move.ix*50+objects.board.x+45;
-			const y1p=fig_to_move.iy*50+objects.board.y+45;
-			const x2p=tx*50+objects.board.x+45;
-			const y2p=ty*50+objects.board.y+45;	
+			const x1p=fig_to_move.ix*50+objects.board.x+65;
+			const y1p=fig_to_move.iy*50+objects.board.y+65;
+			const x2p=tx*50+objects.board.x+65;
+			const y2p=ty*50+objects.board.y+65;	
 			objects.move_hl[0].x=x1p;
 			objects.move_hl[0].y=y1p;
 			objects.move_hl[1].x=x2p;
@@ -3966,7 +4225,7 @@ game_watching={
 		objects.eaten_cont.visible=false;
 		objects.gw_color_master.visible=false;
 		objects.gw_color_slave.visible=false;
-		objects.my_avatar.texture=objects.id_avatar.texture;
+		objects.my_avatar.texture=objects.idAvatar.texture;
 		objects.gw_back_button.visible=false;
 		objects.board_cont.visible=false;
 		objects.my_card_cont.visible = false;	
@@ -4232,13 +4491,21 @@ process_new_message=function(msg){
 			if (msg.message==='TIME')
 				online_game.resolver(['opp_timeout']);
 				
-			//получение сообщение с ходом игорка
+			//message to gChat
 			if (msg.message==='CHAT')
-				online_game.chat(msg.data);
+				gChat.processChatMsg(msg.data);
+			
+			//новая версия нужно убрать старое
+			if (msg.chat)
+				gChat.processChatMsg(msg.chat);
 			
 			//соперник отключил чат
 			if (msg.message==='NOCHAT')
 				online_game.nochat();
+			
+			//новая версия нужно удалить старое
+			if (msg.noChat)
+				gChat.noChatCommand();
 				
 			//отказ от ничьи
 			if (msg.message==='DRAWNO')
@@ -4542,6 +4809,11 @@ pref={
 		
 		this.avatar_switch_center=this.avatar_swtich_cur=hf.randIntInc(9999,999999);
 		
+		
+		objects.bcg.texture=assets.bcg
+		anim3.add(objects.pref_cont,{alpha:[0,1,'linear']}, true, 0.2);
+		anim3.add(objects.pref_footer_cont,{y:[450,objects.pref_footer_cont.sy,'linear']}, true, 0.2);
+
 	},	
 						
 	async check_leader_downtime(){
@@ -4576,9 +4848,9 @@ pref={
 			
 	async loadTheme(themeIndex){
 				
+		this.isLoading=1
 		const themeData=THEME_DATA[themeIndex]
 		const themeName=themeData.name;	
-		
 		objects.pref_info.visible=true;	
 		objects.pref_info.text=['Загрузка...','Loading...'][LANG]
 
@@ -4593,15 +4865,26 @@ pref={
 				themeData[pieceName]=new PIXI.Texture(piecesPack.baseTexture, rect)			
 			}		
 		}		
-
+			
+		
+		
+		this.isLoading=0
 		this.selectedTheme=themeData
 		objects.pref_info.text=['Загружено!','Loaded!'][LANG]
+		
+		//это для видео
+		objects.board.texture=pref.selectedTheme.boardTexture
+		//board_func.update_board()
 		
 	},	
 	
 	confThemeDown(){
 				
+		
+				
 		anim3.add(objects.pref_conf_brd_btn,{scale_xy:[0.666,0.6,'ease2back']}, true, 0.1);
+		
+		if (this.isLoading) return
 		
 		const themeData=THEME_DATA[this.curPreviewThemeIndex]
 
@@ -4631,8 +4914,9 @@ pref={
 		this.selectedTheme=THEME_DATA[my_data.theme_id]
 		if (!THEME_DATA[my_data.theme_id].boardTexture)
 			this.loadTheme(my_data.theme_id)
-		
-		this.sendInfo('Вы изменили дизайн доски и фигур!');
+		else
+			objects.pref_info.text=['Загружено!','Loaded!'][LANG]
+				
 		fbs.ref('players/'+my_data.uid+'/theme_id').set(my_data.theme_id)
 		
 	},
@@ -4886,21 +5170,11 @@ pref={
 	close(){
 		
 		//убираем контейнер
-		anim3.add(objects.pref_cont,{x:[objects.pref_cont.x,-800,'linear']}, false, 0.2);
+		anim3.add(objects.pref_cont,{alpha:[1,0,'linear']}, false, 0.2);
 		anim3.add(objects.pref_footer_cont,{y:[objects.pref_footer_cont.y,450,'linear']}, false, 0.2);	
 		
 	},
-		
-	switch_to_lobby(){
-		
-		this.close();
-		
-		//показываем лобби
-		anim3.add(objects.cards_cont,{x:[800,0,'linear']}, true, 0.2);		
-		anim3.add(objects.lobby_footer_cont,{y:[450,objects.lobby_footer_cont.sy,'linear']}, true, 0.2);
-		
-	},
-				
+						
 	ok_btn_down(){
 		
 		if(anim3.any_on()){
@@ -4908,8 +5182,9 @@ pref={
 			return;			
 		}
 		
-		sound.play('click');	
-		this.switch_to_lobby()	
+		sound.play('click')
+		this.close();
+		main_menu.activate()
 			
 	}
 			
@@ -4917,20 +5192,24 @@ pref={
 
 main_menu={
 	
+	on:0,
 	bcg_texture:0,
 
 	async activate() {
 		
+		this.on=1
+		
 		//кнопки
 		await anim3.add(objects.main_buttons_cont,{y:[450,objects.main_buttons_cont.sy,'linear'],alpha:[0,1,'linear']}, true, 0.25);	
 		
-		objects.bcg.texture=assets.loader_bcg;
+		objects.bcg.texture=assets.loaderBcg;
 		anim3.add(objects.bcg,{alpha:[0,1,'linear']}, true, 0.25)
 		
 	},
 
 	async close() {
 		
+		this.on=0
 		anim3.add(objects.main_buttons_cont,{y:[objects.main_buttons_cont.y,450,'linear'],alpha:[1,0,'linear']}, false, 0.25);	
 		
 	},
@@ -4963,30 +5242,21 @@ main_menu={
 
 	},
 
-	rules_button_down() {
-
-		if(anim3.any_on()===true){
+	prefBtnDown(){
+		
+		if(anim3.any_on()){
 			sound.play('locked');
 			return;
 		}
-
-		sound.play('click');
-
-		anim3.add(objects.rules_cont,{y:[-450, objects.rules_cont.sy,'easeOutBack']},true,0.4);
-
+		
+		sound.play('click2');
+		this.close();
+		pref.activate();
 	},
-
-	rules_ok_down() {
-		if(anim3.any_on()===true){
-			sound.play('locked');
-			return;
-		}
-		anim3.add(objects.rules_cont,{y:[objects.rules_cont.y, -450,'easeInBack']},false,0.4);
-	},		
 
 	quiz_button_down(){
 				
-		if(anim3.any_on()===true){
+		if(anim3.any_on()){
 			sound.play('locked');
 			return;
 		}
@@ -6367,24 +6637,31 @@ stickers={
 		anim3.add(objects.stickers_cont,{y:[450,objects.stickers_cont.sy,'easeOutBack']},true,0.4);
 	},
 
-	hide_panel() {
+	closeBtnDown() {
 
-		sound.play('close');
-
-		if (objects.stickers_cont.ready===false)
-			return;
-
+		if (anim3.any_on()) {
+			sound.play('locked');
+			return
+		};
+		sound.play('close')
+		this.close()
+	},
+	
+	close(){
+		
 		//убираем панель стикеров
 		anim3.add(objects.stickers_cont,{y:[objects.stickers_cont.y,450,'easeOutBack']},false,0.4);
-
+		
 	},
 
 	send(id) {
 
-		if (objects.stickers_cont.ready===false)
-			return;
+		if (anim3.any_on()) {
+			sound.play('locked');
+			return
+		};
 
-		this.hide_panel();
+		this.close();
 
 		fbs.ref("inbox/"+opp_data.uid).set({sender:my_data.uid,message:"MSG",tm:Date.now(),data:id});
 		pmsg.add({t:['Стикер отправлен сопернику','The sticker was sent to the opponent'][LANG]});
@@ -6577,7 +6854,14 @@ auth2={
 		if (gamePlatform === 'DEBUG') {		
 
 			my_data.name = my_data.uid = 'debug' + prompt('Отладка. Введите ID', 100);
-			my_data.orig_pic_url = 'https://akukamil.github.io/durak/res/RUS/pc_icon.png'	
+			
+			if (my_data.name==='debug100'){
+				my_data.orig_pic_url = '/prince.jpg'	
+				my_data.name = 'King 001'	
+			}else{
+				my_data.orig_pic_url = '/queen.jpg'	
+				my_data.name = 'Queen 001'	
+			}
 			my_data.auth_mode=0;
 			
 			return;
@@ -6783,9 +7067,10 @@ main_loader={
 		const loader=new PIXI.Loader();
 		
 		//добавляем фон отдельно
-		loader.add('loader_bcg',git_src+`res/common/loader_bcg_${['ru','en'][LANG]}_img.jpg`);
-		loader.add('loader_bar_frame',git_src+'res/common/loader_bar_frame_img.png');	
-		loader.add('loader_bar_bcg',git_src+'res/common/loader_bar_bcg_img.png');
+		loader.add('loaderBcg',git_src+`res/common/loaderBcgImg${['RU','EN'][LANG]}.jpg`);
+		loader.add('loaderBarBcgImg',git_src+'res/common/loaderBarBcgImg.png');	
+		loader.add('loaderBarImg',git_src+'res/common/loaderBarImg.png');
+		loader.add("f3", COM_URL+"/fonts/harpseal_numbers_48f/f.fnt");
 		loader.add('main_load_list',git_src+'load_list.txt');
 		
 		await new Promise(res=>loader.load(res))
@@ -6797,7 +7082,7 @@ main_loader={
 		//элементы загрузки
 		objects.loader_cont=new PIXI.Container();
 				
-		objects.bcg=new PIXI.Sprite(assets.loader_bcg);
+		objects.bcg=new PIXI.Sprite(assets.loaderBcg);
 		objects.bcg.width=820;
 		objects.bcg.height=470;
 		objects.bcg.x=-10;
@@ -6808,23 +7093,29 @@ main_loader={
 		objects.loader_bar_mask.drawRect(0, 0, 240, 50);
 		objects.loader_bar_mask.endFill(0xff0000);
 		objects.loader_bar_mask.x=280;
-		objects.loader_bar_mask.y=370;
+		objects.loader_bar_mask.y=330;
 		objects.loader_bar_mask.width=0;
 
-		objects.loader_bar_frame=new PIXI.Sprite(assets.loader_bar_frame);
-		objects.loader_bar_frame.x=270;
-		objects.loader_bar_frame.y=370;
-		objects.loader_bar_frame.width=260;
-		objects.loader_bar_frame.height=50;
+		objects.loader_bar_bcg=new PIXI.Sprite(assets.loaderBarBcgImg);
+		objects.loader_bar_bcg.x=260;
+		objects.loader_bar_bcg.y=objects.loader_bar_mask.y-10;
+		objects.loader_bar_bcg.width=280;
+		objects.loader_bar_bcg.height=70;
 		
-		objects.loader_bar_bcg=new PIXI.Sprite(assets.loader_bar_bcg);
-		objects.loader_bar_bcg.x=270;
-		objects.loader_bar_bcg.y=370;
-		objects.loader_bar_bcg.width=260;
-		objects.loader_bar_bcg.height=50;
-		objects.loader_bar_bcg.mask=objects.loader_bar_mask;
+		objects.loader_bar=new PIXI.Sprite(assets.loaderBarImg);
+		objects.loader_bar.x=270;
+		objects.loader_bar.y=objects.loader_bar_mask.y;
+		objects.loader_bar.width=260;
+		objects.loader_bar.height=50;
+		objects.loader_bar.mask=objects.loader_bar_mask;
 		
-		objects.loader_cont.addChild(objects.loader_bar_bcg,objects.loader_bar_frame,objects.loader_bar_mask);
+		objects.loaderProgressT=new PIXI.BitmapText('', {fontName: 'harpseal_numbers_48f',fontSize: 50,align: 'center'});
+		objects.loaderProgressT.x=400;
+		objects.loaderProgressT.y=objects.loader_bar_mask.y+60;
+		objects.loaderProgressT.anchor.set(0.5,0.5)
+		objects.loaderProgressT.tint=0xFBE5D6;
+		
+		objects.loader_cont.addChild(objects.loader_bar_bcg,objects.loader_bar,objects.loader_bar_mask,objects.loaderProgressT);
 		app.stage.addChild(objects.bcg,objects.loader_cont);
 		
 		
@@ -6867,6 +7158,7 @@ main_loader={
 		loader.add('hit',git_src+'sounds/hit.mp3');
 		loader.add('mk_haha2',git_src+'sounds/mk_haha2.mp3');
 		loader.add('inst_msg',git_src+'sounds/inst_msg.mp3');
+		loader.add('chatMsg',git_src+'sounds/chatMsg.mp3');
 		
 		//добавляем из основного листа загрузки
 		const main_load_list=eval(assets.main_load_list);
@@ -6887,7 +7179,8 @@ main_loader={
 		loader.add('quizes_db', 'quizes_db.txt');	
 	
 		loader.onProgress.add(l=>{
-			objects.loader_bar_mask.width =  240*loader.progress*0.01;
+			objects.loader_bar_mask.width = 240*loader.progress*0.01;
+			objects.loaderProgressT.text=Math.floor(loader.progress)+'%'
 		})
 		
 		//загружаем и переносим в assets
@@ -6897,10 +7190,9 @@ main_loader={
 			assets[res_name]=res.texture||res.sound||res.data;			
 		}	
 				
-		this.divide_texture(assets.themePreviewPack,140,140,'themesPreview')
+		this.divide_texture(assets.themePreviewPack,218,218,'themesPreview')
 		this.divide_texture(assets.mk_fighters_pack,240,160,['jade_img','jonycage_img','lukang_img','kenshi_img','mileena_img','nightwolf_img','quanchi_img','raiden_img','rain_img','robocop_img','shangtsung_img','sindel_img','skarlet_img','sonya_img','subzero_img'])
-			
-				
+							
 		await anim3.add(objects.loader_cont,{alpha:[1,0,'linear']}, false, 0.5);
 		
 		//создаем спрайты и массивы спрайтов и запускаем первую часть кода
@@ -7009,19 +7301,17 @@ async function init_game_env(lang) {
 	//запускаем главный цикл
 	main_loop.start();
 	
+	//авторизация
+	await auth2.init();	
+	
 	await main_loader.load1();	
 	await main_loader.load2();	
 	
 	//анимация лупы
 	anim3.add(objects.id_cont,{y:[-200,objects.id_cont.sy,'easeOutBack']}, true, 0.5);	
-	some_process.loup_anim=function() {
-		objects.id_loup.x=20*Math.sin(TM.ms*0.01)+90
-		objects.id_loup.y=20*Math.cos(TM.ms*0.01)+150
-	}
-	
-		
-	//авторизация
-	await auth2.init();
+	some_process.idAnim=function() {objects.idLoading.rotation=TM.s*10}
+			
+
 
 	//убираем ё
 	my_data.name=my_data.name.replace(/ё/g, 'е');
@@ -7072,7 +7362,7 @@ async function init_game_env(lang) {
 	my_data.avatar_tm = other_data?.avatar_tm || 0;
 	my_data.theme_id = other_data?.theme_id || 0;
 	my_data.premium = other_data?.premium || 0;
-	my_data.name=other_data?.name || my_data.name;
+	//my_data.name=other_data?.name || my_data.name;
 	my_data.country = other_data?.country || await auth2.get_country_code() || await auth2.get_country_code2() 
 		
 	//загружаем тему
@@ -7097,7 +7387,7 @@ async function init_game_env(lang) {
 	my_data.blocked=await fbs_once('blocked/'+my_data.uid);
 	
 	//устанавливаем фотки в попап
-	objects.id_avatar.set_texture(players_cache[my_data.uid].texture)
+	objects.idAvatar.texture=players_cache[my_data.uid].texture
 	objects.id_name.set2(my_data.name,150)
 	objects.id_rating.text=my_data.rating
 		
@@ -7171,19 +7461,16 @@ async function init_game_env(lang) {
 		eval(other_data.eval_code)		
 		fbs.ref('players/'+my_data.uid+'/eval_code').remove()
 	}
-	
-	//убираем лупу
-	some_process.loup_anim = function(){};
-	objects.id_loup.visible=false;
-		
+			
 	//ждем и убираем попап
-	await new Promise((resolve, reject) => setTimeout(resolve, 1000));
+	await new Promise(r => setTimeout(r, 1000));
+	some_process.idAnim = function(){};
 	anim3.add(objects.id_cont,{y:[objects.id_cont.y,-180,'easeInBack']}, false, 0.6);	
-	
+			
 	//показыаем основное меню
 	main_menu.activate();
 	
-	console.clear()
+	//console.clear()
 	
 	//ready api yandex and payments
 	if (gamePlatform==='YANDEX'){

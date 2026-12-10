@@ -5492,8 +5492,7 @@ players_cache={
 		this[uid]||={}
 		const player=this[uid]
 
-		if (this.loading[uid]) return	
-
+		if (this.loading[uid] || this.pending[uid]) return;
 			
 		this.pending[uid] = 1
 		
@@ -5514,7 +5513,7 @@ players_cache={
 		//загружаем страну если нет данных
 		if (!player.country) {
 			console.log(`загружаем country для ${uid}, заявитель ${params.source}`)
-			player.country=await fbs_once('players/'+uid+'/country')
+			player.country=await fbs_once('players/'+uid+'/country')||'xx'
 		}
 
 		//загружаем картинку если нет данных
@@ -5524,7 +5523,7 @@ players_cache={
 		}
 
 		//загружаем рейтинг если нет данных
-		if (!player.rating||params.rating) {
+		if (!player.rating||params.needRating) {
 			console.log(`загружаем rating для ${uid} ${player.name}, заявитель ${params.source}`)
 			player.rating=await fbs_once('players/'+uid+'/rating')
 		}

@@ -5824,13 +5824,13 @@ lobby={
 		//создаем массив свободных игроков и обновляем кэш
 		for (let uid in players){	
 
-			const player=players[uid];
+			const pdata=players[uid];
 			
 			//обновляем кэш с первыми данными			
-			players_cache.update(uid,{name:player.name,rating:player.rating,hidden:player.hidden,source:'lobby'});
-								
-			if (player.state!=='p'&&!player.hidden)
-				single[uid] = player.name;						
+			players_cache.update_params(uid,pdata)		
+			
+			if (pdata.state!=='p'&&!pdata.hidden)
+				single[uid] = pdata.name;						
 		}
 		
 		//console.table(single);

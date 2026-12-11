@@ -4552,7 +4552,7 @@ req_dialog = {
 		this.uid=uid
 
 		//обновляем данные
-		await players_cache.update(uid,{needRating:1})
+		await players_cache.update(uid,{rating:1})
 		const pdata=players_cache[uid]
 		if (uid!==this.uid) return
 
@@ -5524,7 +5524,7 @@ players_cache={
 		}
 
 		//загружаем рейтинг если нет данных
-		if ((!player.rating&&!params.rating)||params.needRating) {
+		if (!player.rating||params.rating) {
 			console.log(`загружаем rating для ${uid} ${player.name}, заявитель ${params.source}`)
 			player.rating=await fbs_once('players/'+uid+'/rating')
 		}
@@ -5557,18 +5557,13 @@ players_cache={
 
 	update_params(uid,params){
 
-		//ссылка на игрока
+		//здесь обновляем только параметры
 		this[uid]||={}
 		const player=this[uid]
 
-		//загружаем картинку если нет данных
-		if (params.pic_url) player.pic_url=params.pic_url
-
-		//загружаем имя если нет данных
-		if (params.name) player.name=params.name
-
-		//загружаем рейтинг если нет данных
-		if (params.rating) player.rating=params.rating
+		player.pic_url = params.pic_url ?? player.pic_url;
+		player.name = params.name ?? player.name;
+		player.rating = params.rating ?? player.rating;
 		
 	},
 

@@ -1992,7 +1992,9 @@ online_game={
 		//очищаем на всякий случай мк и квизы
 		mk.switch_stop();
 		quiz.close();
-			
+		
+		this.startTime=Date.now()
+		
 		objects.board.texture=pref.cur_board_texture;
 		objects.bcg.texture=assets.bcg;
 		anim3.add(objects.bcg,{alpha:[0,1,'linear']}, true, 0.5);	

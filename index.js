@@ -5741,7 +5741,7 @@ lobby={
 		this.connect()
 		
 		//создаем заголовки
-		const room_desc='КОМНАТА #'+ROOM_NAME.slice(6)
+		const room_desc=['КОМНАТА #','ROOM #'][LANG]+ROOM_NAME.slice(6)
 		objects.t_room_name.text=room_desc	
 		
 		set_state({state:'o'})
